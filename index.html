@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Échantiothèque MP & PF — Rayonnages</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -12,9 +14,7 @@
       --text: #0f172a;
       --muted: #64748b;
       --mp: #2563eb;
-      --mp-bg: #eff6ff;
       --pf: #059669;
-      --pf-bg: #ecfdf5;
       --red-bg: #fef2f2;
       --red-border: #fecaca;
       --red-text: #991b1b;
@@ -63,16 +63,24 @@
       font-weight: 700;
       font-size: 0.88rem;
       cursor: pointer;
-      text-decoration: none;
     }
     .tab-btn.active-mp { background: var(--mp); border-color: var(--mp); }
     .tab-btn.active-pf { background: var(--pf); border-color: var(--pf); }
-    .tab-btn.qr-link { background: #334155; border-color: #475569; }
+    .tab-btn.active-qr { background: #7c3aed; border-color: #7c3aed; }
 
     .container {
       max-width: 1400px;
       margin: 0 auto;
       padding: 14px 16px 40px;
+    }
+    .loading-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px 20px;
+      text-align: center;
+      max-width: 560px;
+      margin: 40px auto;
     }
     .shelf-nav {
       display: flex;
@@ -92,7 +100,6 @@
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.12s;
     }
     .shelf-pill:hover { border-color: #94a3b8; }
     .shelf-pill.active-mp { background: var(--mp); color: white; border-color: var(--mp); }
@@ -242,19 +249,79 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    .pagination button {
-      padding: 5px 12px;
+    .pagination button, .btn {
+      padding: 6px 12px;
       border: 1px solid #cbd5e1;
       background: white;
-      border-radius: 6px;
+      border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .btn-primary {
+      background: #0f172a;
+      color: white;
+      border-color: #0f172a;
     }
     .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .empty {
-      padding: 36px;
+    .empty { padding: 36px; text-align: center; color: var(--muted); }
+
+    /* QR View */
+    .qr-toolbar {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 14px;
+    }
+    .qr-card {
+      background: white;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
       text-align: center;
-      color: var(--muted);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .qr-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .qr-shelf {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin: 4px 0 8px;
+    }
+    .qr-box img {
+      width: 156px;
+      height: 156px;
+      display: block;
+      margin: 0 auto 8px;
+    }
+    .qr-url {
+      font-size: 0.62rem;
+      color: #64748b;
+      word-break: break-all;
+    }
+
+    @media print {
+      header, .qr-toolbar { display: none !important; }
+      body { background: white; }
+      .container { padding: 0; max-width: none; }
+      .qr-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .qr-card { border: 1px dashed #94a3b8; padding: 10px; }
     }
   </style>
 </head>
@@ -266,60 +333,129 @@
     <div class="file-tabs">
       <button id="btnMP" class="tab-btn" onclick="selectFile('MP')">MP (Matières Premières)</button>
       <button id="btnPF" class="tab-btn" onclick="selectFile('PF')">PF (Produits Finis)</button>
-      <a class="tab-btn qr-link" href="qr-print.html" target="_blank">📱 QR Codes</a>
+      <button id="btnQR" class="tab-btn" onclick="openQrView()">📱 QR Codes (Imprimer)</button>
     </div>
   </header>
 
-  <div class="container">
-    <div class="shelf-nav" id="shelfNav"></div>
-
-    <div class="hero-card">
-      <div class="hero-top">
-        <div class="hero-title">
-          <span id="fileBadge" class="badge"></span>
-          <h1 id="shelfTitle">—</h1>
-        </div>
-        <div class="stats" id="shelfStats"></div>
-      </div>
-
-      <div class="controls">
-        <input id="searchInput" class="search-input" type="search" placeholder="Rechercher (produit, désignation, n° lot, contrôle, opérateur...)" oninput="onSearch()" />
-        <select id="redFilter" class="chip-btn" onchange="onSearch()" style="display:none; padding: 9px 12px;">
-          <option value="ALL">Toutes les lignes</option>
-          <option value="OK">En stock (normales)</option>
-          <option value="RED">En rouge / Sortis</option>
-        </select>
-      </div>
-
-      <div class="etag-bar" id="etagBar"></div>
-    </div>
-
-    <div class="table-wrap">
-      <div class="table-scroll">
-        <table>
-          <thead id="tableHead"></thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-      </div>
-      <div class="pagination" id="pagination"></div>
+  <div class="container" id="app">
+    <div class="loading-box" id="loadingBox">
+      <h2 style="margin-top:0;">Chargement des fichiers Excel…</h2>
+      <p style="color:#64748b;">Lecture de <code>MP.xlsx</code> et <code>PF.xlsx</code> en cours.</p>
     </div>
   </div>
 
-  <script src="data.js"></script>
   <script>
-    const DATA = window.ECHANTI_DATA;
     const PAGE_SIZE = 150;
+    const DATA = { files: { MP: { sheets: [] }, PF: { sheets: [] } } };
     let state = {
+      view: 'shelf', // 'shelf' | 'qr'
       file: 'MP',
       shelf: 'R40',
       etag: 'ALL',
       red: 'ALL',
       q: '',
-      page: 1
+      page: 1,
+      qrFilter: 'ALL',
+      qrType: 'ALL'
     };
+
+    function fmtCell(val) {
+      if (val === null || val === undefined) return '';
+      if (val instanceof Date && !isNaN(val)) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return String(val).trim();
+    }
+
+    function isRedCell(cell) {
+      if (!cell || !cell.s) return false;
+      const fg = cell.s.fgColor && cell.s.fgColor.rgb ? cell.s.fgColor.rgb.toUpperCase() : '';
+      const bg = cell.s.bgColor && cell.s.bgColor.rgb ? cell.s.bgColor.rgb.toUpperCase() : '';
+      const fc = cell.s.font && cell.s.font.color && cell.s.font.color.rgb ? cell.s.font.color.rgb.toUpperCase() : '';
+      for (const hex of [fg, bg, fc]) {
+        if (hex.length >= 6) {
+          const h = hex.length === 8 ? hex.slice(2) : hex;
+          const r = parseInt(h.slice(0, 2), 16);
+          const g = parseInt(h.slice(2, 4), 16);
+          const b = parseInt(h.slice(4, 6), 16);
+          if (r > 150 && g < 80 && b < 80) return true;
+        }
+      }
+      return false;
+    }
+
+    function parseWorkbook(buf) {
+      const wb = XLSX.read(buf, { type: 'array', cellDates: true, cellStyles: true });
+      const sheets = [];
+      for (const name of wb.SheetNames) {
+        const ws = wb.Sheets[name];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+        if (!aoa.length) continue;
+
+        if (name === 'Résumé' || name === 'Liste par produit') {
+          let headers = [];
+          const rows = [];
+          for (let i = 0; i < aoa.length; i++) {
+            const vals = aoa[i].map(fmtCell);
+            while (vals.length && vals[vals.length - 1] === '') vals.pop();
+            if (!vals.some(Boolean)) continue;
+            if (i < 3 && vals.filter(Boolean).length === 1) continue;
+            if (!headers.length) {
+              headers = vals;
+            } else {
+              while (vals.length < headers.length) vals.push('');
+              rows.push([vals.slice(0, headers.length), 0]);
+            }
+          }
+          sheets.push({ name, type: 'summary', headers, rows, etageres: [], redCount: 0 });
+        } else {
+          const type = name === 'Sans emplacement' ? 'unassigned' : 'shelf';
+          const headers = aoa[0].map(fmtCell);
+          while (headers.length && headers[headers.length - 1] === '') headers.pop();
+          const ncols = headers.length;
+          const rows = [];
+          const etagSet = new Set();
+          let redCount = 0;
+
+          const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+          for (let r = 1; r <= range.e.r; r++) {
+            const rawRow = aoa[r] || [];
+            const vals = [];
+            for (let c = 0; c < ncols; c++) vals.push(fmtCell(rawRow[c]));
+            if (!vals.some(Boolean)) continue;
+
+            let red = 0;
+            for (let c = 0; c < Math.min(4, ncols); c++) {
+              const addr = XLSX.utils.encode_cell({ r, c });
+              if (isRedCell(ws[addr])) { red = 1; break; }
+            }
+            if (red) redCount++;
+            if (vals[0] && type === 'shelf') etagSet.add(vals[0]);
+            rows.push([vals, red]);
+          }
+          sheets.push({
+            name,
+            type,
+            headers,
+            rows,
+            etageres: Array.from(etagSet).sort(),
+            redCount
+          });
+        }
+      }
+      return sheets;
+    }
 
     function readUrlState() {
       const params = new URLSearchParams(window.location.search);
+      if (params.get('view') === 'qr') {
+        state.view = 'qr';
+        return;
+      }
+      state.view = 'shelf';
       let f = params.get('file');
       let s = params.get('shelf');
       if (!f && window.location.hash) {
@@ -329,13 +465,13 @@
           s = decodeURIComponent(parts[1]);
         }
       }
-      if (f && DATA.files[f.toUpperCase()]) {
+      if (f && DATA.files[f.toUpperCase()] && DATA.files[f.toUpperCase()].sheets.length) {
         state.file = f.toUpperCase();
       }
       const sheets = DATA.files[state.file].sheets;
       if (s && sheets.some(sh => sh.name === s)) {
         state.shelf = s;
-      } else {
+      } else if (sheets.length) {
         const firstShelf = sheets.find(sh => sh.type === 'shelf') || sheets[0];
         state.shelf = firstShelf.name;
       }
@@ -343,118 +479,139 @@
 
     function pushUrlState() {
       const url = new URL(window.location.href);
-      url.searchParams.set('file', state.file);
-      url.searchParams.set('shelf', state.shelf);
+      if (state.view === 'qr') {
+        url.search = '?view=qr';
+      } else {
+        url.search = `?file=${encodeURIComponent(state.file)}&shelf=${encodeURIComponent(state.shelf)}`;
+      }
       window.history.replaceState({}, '', url.toString());
     }
 
     function selectFile(f) {
+      state.view = 'shelf';
       state.file = f;
       const sheets = DATA.files[f].sheets;
       const firstShelf = sheets.find(sh => sh.type === 'shelf') || sheets[0];
-      state.shelf = firstShelf.name;
+      state.shelf = firstShelf ? firstShelf.name : '';
       state.etag = 'ALL';
       state.red = 'ALL';
       state.q = '';
       state.page = 1;
-      document.getElementById('searchInput').value = '';
-      document.getElementById('redFilter').value = 'ALL';
       pushUrlState();
       render();
     }
 
     function selectShelf(s) {
+      state.view = 'shelf';
       state.shelf = s;
       state.etag = 'ALL';
       state.red = 'ALL';
       state.page = 1;
-      document.getElementById('redFilter').value = 'ALL';
       pushUrlState();
       render();
     }
 
-    function selectEtag(e) {
-      state.etag = e;
-      state.page = 1;
-      renderTable();
-      renderEtags();
-    }
-
-    function onSearch() {
-      state.q = document.getElementById('searchInput').value.trim().toLowerCase();
-      state.red = document.getElementById('redFilter').value;
-      state.page = 1;
-      renderTable();
-    }
-
-    function getCurrentSheet() {
-      return DATA.files[state.file].sheets.find(sh => sh.name === state.shelf);
-    }
-
-    function render() {
-      // Header tabs
-      document.getElementById('btnMP').className = 'tab-btn' + (state.file === 'MP' ? ' active-mp' : '');
-      document.getElementById('btnPF').className = 'tab-btn' + (state.file === 'PF' ? ' active-pf' : '');
-
-      // Shelf pills
-      const nav = document.getElementById('shelfNav');
-      const sheets = DATA.files[state.file].sheets;
-      nav.innerHTML = sheets.map(sh => {
-        const active = sh.name === state.shelf ? (state.file === 'MP' ? ' active-mp' : ' active-pf') : '';
-        return `<button class="shelf-pill${active}" onclick="selectShelf(${JSON.stringify(sh.name).replace(/"/g, '&quot;')})">${sh.name}</button>`;
-      }).join('');
-
-      const sh = getCurrentSheet();
-      const badge = document.getElementById('fileBadge');
-      badge.textContent = state.file;
-      badge.className = 'badge ' + (state.file === 'MP' ? 'badge-mp' : 'badge-pf');
-      document.getElementById('shelfTitle').textContent = sh.name;
-      document.title = `${state.file} — ${sh.name} | Échantiothèque`;
-
-      const stats = document.getElementById('shelfStats');
-      let statsHtml = `<span class="stat-chip">${sh.rows.length} lignes</span>`;
-      if (sh.etageres.length) {
-        statsHtml += `<span class="stat-chip">${sh.etageres.length} étagères</span>`;
-      }
-      if (sh.redCount > 0) {
-        statsHtml += `<span class="stat-chip red">${sh.redCount} en rouge</span>`;
-      }
-      stats.innerHTML = statsHtml;
-
-      const redSel = document.getElementById('redFilter');
-      redSel.style.display = sh.redCount > 0 ? '' : 'none';
-
-      renderEtags();
-      renderTable();
-
-      // Scroll active pill into view
-      const activePill = nav.querySelector('.active-mp, .active-pf');
-      if (activePill) activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-
-    function renderEtags() {
-      const sh = getCurrentSheet();
-      const bar = document.getElementById('etagBar');
-      if (!sh.etageres.length) {
-        bar.innerHTML = '';
-        return;
-      }
-      let html = `<button class="chip-btn${state.etag === 'ALL' ? ' active' : ''}" onclick="selectEtag('ALL')">Toutes (${sh.etageres.length})</button>`;
-      for (const e of sh.etageres) {
-        html += `<button class="chip-btn${state.etag === e ? ' active' : ''}" onclick="selectEtag(${JSON.stringify(e).replace(/"/g, '&quot;')})">${e}</button>`;
-      }
-      bar.innerHTML = html;
+    function openQrView() {
+      state.view = 'qr';
+      pushUrlState();
+      render();
     }
 
     function esc(str) {
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function renderTable() {
-      const sh = getCurrentSheet();
+    function render() {
+      document.getElementById('btnMP').className = 'tab-btn' + (state.view === 'shelf' && state.file === 'MP' ? ' active-mp' : '');
+      document.getElementById('btnPF').className = 'tab-btn' + (state.view === 'shelf' && state.file === 'PF' ? ' active-pf' : '');
+      document.getElementById('btnQR').className = 'tab-btn' + (state.view === 'qr' ? ' active-qr' : '');
+
+      if (state.view === 'qr') {
+        renderQrView();
+        return;
+      }
+
+      const sheets = DATA.files[state.file].sheets;
+      const sh = sheets.find(x => x.name === state.shelf) || sheets[0];
+      if (!sh) return;
+
+      document.title = `${state.file} — ${sh.name} | Échantiothèque`;
+      const baseUrl = window.location.origin + window.location.pathname;
+
+      const pillsHtml = sheets.map(item => {
+        const active = item.name === sh.name ? (state.file === 'MP' ? ' active-mp' : ' active-pf') : '';
+        return `<button class="shelf-pill${active}" onclick='selectShelf(${JSON.stringify(item.name)})'>${esc(item.name)}</button>`;
+      }).join('');
+
+      const etagsHtml = sh.etageres.length
+        ? `<div class="etag-bar">
+            <button class="chip-btn${state.etag === 'ALL' ? ' active' : ''}" onclick="setEtag('ALL')">Toutes (${sh.etageres.length})</button>
+            ${sh.etageres.map(e => `<button class="chip-btn${state.etag === e ? ' active' : ''}" onclick='setEtag(${JSON.stringify(e)})'>${esc(e)}</button>`).join('')}
+           </div>`
+        : '';
+
+      document.getElementById('app').innerHTML = `
+        <div class="shelf-nav" id="shelfNav">${pillsHtml}</div>
+        <div class="hero-card">
+          <div class="hero-top">
+            <div class="hero-title">
+              <span class="badge ${state.file === 'MP' ? 'badge-mp' : 'badge-pf'}">${state.file}</span>
+              <h1>${esc(sh.name)}</h1>
+            </div>
+            <div class="stats">
+              <span class="stat-chip">${sh.rows.length} lignes</span>
+              ${sh.etageres.length ? `<span class="stat-chip">${sh.etageres.length} étagères</span>` : ''}
+              ${sh.redCount > 0 ? `<span class="stat-chip red">${sh.redCount} en rouge</span>` : ''}
+            </div>
+          </div>
+          <div class="controls">
+            <input id="searchInput" class="search-input" type="search" value="${esc(state.q)}" placeholder="Rechercher (produit, désignation, n° lot, contrôle, opérateur...)" oninput="onSearch()" />
+            ${sh.redCount > 0 ? `
+              <select id="redFilter" class="chip-btn" onchange="onSearch()" style="padding:9px 12px;">
+                <option value="ALL" ${state.red==='ALL'?'selected':''}>Toutes les lignes</option>
+                <option value="OK" ${state.red==='OK'?'selected':''}>En stock (normales)</option>
+                <option value="RED" ${state.red==='RED'?'selected':''}>En rouge / Sortis</option>
+              </select>` : ''}
+          </div>
+          ${etagsHtml}
+        </div>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead id="tableHead"></thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="pagination"></div>
+        </div>
+      `;
+
+      renderTable(sh);
+      const activePill = document.querySelector('#shelfNav .active-mp, #shelfNav .active-pf');
+      if (activePill) activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+
+    function setEtag(e) {
+      state.etag = e;
+      state.page = 1;
+      render();
+    }
+
+    function onSearch() {
+      const inp = document.getElementById('searchInput');
+      const redSel = document.getElementById('redFilter');
+      state.q = inp ? inp.value.trim().toLowerCase() : '';
+      state.red = redSel ? redSel.value : 'ALL';
+      state.page = 1;
+      const sh = DATA.files[state.file].sheets.find(x => x.name === state.shelf);
+      renderTable(sh);
+    }
+
+    function renderTable(sh) {
       const thead = document.getElementById('tableHead');
       const tbody = document.getElementById('tableBody');
       const pag = document.getElementById('pagination');
+      if (!thead || !tbody) return;
 
       thead.innerHTML = '<tr>' + sh.headers.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>';
 
@@ -462,10 +619,7 @@
         if (state.etag !== 'ALL' && vals[0] !== state.etag) return false;
         if (state.red === 'RED' && !isRed) return false;
         if (state.red === 'OK' && isRed) return false;
-        if (state.q) {
-          const hay = vals.join(' ').toLowerCase();
-          if (!hay.includes(state.q)) return false;
-        }
+        if (state.q && !vals.join(' ').toLowerCase().includes(state.q)) return false;
         return true;
       });
 
@@ -477,10 +631,9 @@
       if (!slice.length) {
         tbody.innerHTML = `<tr><td colspan="${sh.headers.length}" class="empty">Aucun résultat trouvé.</td></tr>`;
       } else {
-        tbody.innerHTML = slice.map(([vals, isRed]) => {
-          const cls = isRed ? ' class="row-red"' : '';
-          return `<tr${cls}>` + vals.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>';
-        }).join('');
+        tbody.innerHTML = slice.map(([vals, isRed]) =>
+          `<tr${isRed ? ' class="row-red"' : ''}>${vals.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`
+        ).join('');
       }
 
       pag.innerHTML = `
@@ -495,15 +648,99 @@
 
     function goPage(p) {
       state.page = p;
-      renderTable();
+      const sh = DATA.files[state.file].sheets.find(x => x.name === state.shelf);
+      renderTable(sh);
       document.querySelector('.table-scroll').scrollTop = 0;
+    }
+
+    function makeQrDataUrl(text) {
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      return qr.createDataURL(6, 2);
+    }
+
+    function renderQrView() {
+      document.title = 'QR Codes — Échantiothèque MP & PF';
+      const baseUrl = window.location.origin + window.location.pathname;
+      const cards = [];
+      for (const fkey of ['MP', 'PF']) {
+        if (state.qrFilter !== 'ALL' && state.qrFilter !== fkey) continue;
+        for (const sh of DATA.files[fkey].sheets) {
+          if (state.qrType === 'shelf' && sh.type !== 'shelf') continue;
+          const targetUrl = `${baseUrl}?file=${fkey}&shelf=${encodeURIComponent(sh.name)}`;
+          const imgSrc = makeQrDataUrl(targetUrl);
+          const etags = sh.etageres.length ? sh.etageres.join(', ') : (sh.type === 'summary' ? 'Vue récapitulative' : 'Sans emplacement');
+          cards.push(`
+            <div class="qr-card">
+              <div class="qr-card-top">
+                <span class="badge ${fkey === 'MP' ? 'badge-mp' : 'badge-pf'}">${fkey}</span>
+                <span style="font-size:0.75rem;color:#64748b;font-weight:600;">${sh.rows.length} lignes</span>
+              </div>
+              <div class="qr-shelf">${esc(sh.name)}</div>
+              <div class="qr-box"><img src="${imgSrc}" alt="QR ${fkey} ${esc(sh.name)}" /></div>
+              <div style="font-size:0.74rem;color:#334155;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(etags)}</div>
+              <div class="qr-url">${esc(targetUrl)}</div>
+            </div>
+          `);
+        }
+      }
+
+      document.getElementById('app').innerHTML = `
+        <div class="qr-toolbar">
+          <div>
+            <strong style="font-size:1.1rem;">QR Codes (${cards.length} pages)</strong>
+            <div style="font-size:0.82rem;color:#64748b;">Générés automatiquement pour : <code>${esc(baseUrl)}</code></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select class="btn" onchange="state.qrFilter=this.value;renderQrView();">
+              <option value="ALL" ${state.qrFilter==='ALL'?'selected':''}>Tous (MP + PF)</option>
+              <option value="MP" ${state.qrFilter==='MP'?'selected':''}>MP uniquement</option>
+              <option value="PF" ${state.qrFilter==='PF'?'selected':''}>PF uniquement</option>
+            </select>
+            <select class="btn" onchange="state.qrType=this.value;renderQrView();">
+              <option value="ALL" ${state.qrType==='ALL'?'selected':''}>Toutes les feuilles</option>
+              <option value="shelf" ${state.qrType==='shelf'?'selected':''}>Rayonnages (R*) uniquement</option>
+            </select>
+            <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimer / PDF</button>
+          </div>
+        </div>
+        <div class="qr-grid">${cards.join('')}</div>
+      `;
+    }
+
+    async function fetchFirst(urls) {
+      for (const u of urls) {
+        try {
+          const res = await fetch(u, { cache: 'no-store' });
+          if (res.ok) return await res.arrayBuffer();
+        } catch (e) {}
+      }
+      throw new Error('Fichier introuvable: ' + urls.join(' ou '));
+    }
+
+    async function init() {
+      try {
+        const [bufMP, bufPF] = await Promise.all([
+          fetchFirst(['./MP.xlsx', './' + encodeURIComponent('échant par_R MP.xlsx')]),
+          fetchFirst(['./PF.xlsx', './' + encodeURIComponent('échant par_R PF.xlsx')])
+        ]);
+        DATA.files.MP.sheets = parseWorkbook(bufMP);
+        DATA.files.PF.sheets = parseWorkbook(bufPF);
+        readUrlState();
+        render();
+      } catch (err) {
+        document.getElementById('loadingBox').innerHTML = `
+          <h2 style="margin-top:0;color:#b91c1c;">Impossible de charger MP.xlsx / PF.xlsx</h2>
+          <p style="color:#475569;font-size:0.92rem;">Assurez-vous que <code>index.html</code> et les fichiers Excel sont dans le même dossier sur votre hébergeur (GitHub Pages / Netlify).</p>
+          <p style="color:#64748b;font-size:0.82rem;">(${esc(err.message)})</p>
+        `;
+      }
     }
 
     window.addEventListener('popstate', () => { readUrlState(); render(); });
     window.addEventListener('hashchange', () => { readUrlState(); render(); });
-
-    readUrlState();
-    render();
+    init();
   </script>
 </body>
 </html>
