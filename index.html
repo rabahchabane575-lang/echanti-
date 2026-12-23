@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Échantiothèque MP & PF — Rayonnages</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --mp: #2563eb;
+      --mp-bg: #eff6ff;
+      --pf: #059669;
+      --pf-bg: #ecfdf5;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --red-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #0f172a;
+      color: white;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.18);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+    .file-tabs {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .tab-btn.active-mp { background: var(--mp); border-color: var(--mp); }
+    .tab-btn.active-pf { background: var(--pf); border-color: var(--pf); }
+    .tab-btn.qr-link { background: #334155; border-color: #475569; }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 16px 40px;
+    }
+    .shelf-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 4px 0 10px;
+      margin-bottom: 12px;
+      scrollbar-width: thin;
+    }
+    .shelf-pill {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .shelf-pill:hover { border-color: #94a3b8; }
+    .shelf-pill.active-mp { background: var(--mp); color: white; border-color: var(--mp); }
+    .shelf-pill.active-pf { background: var(--pf); color: white; border-color: var(--pf); }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .hero-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: white;
+    }
+    .badge-mp { background: var(--mp); }
+    .badge-pf { background: var(--pf); }
+    .hero-title h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
+    .stats {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+    .stat-chip {
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .stat-chip.red {
+      background: var(--red-bg);
+      color: var(--red-text);
+      border: 1px solid var(--red-border);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .search-input {
+      flex: 1 1 240px;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .search-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }
+
+    .etag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .chip-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: white;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: #0f172a;
+      color: white;
+      border-color: #0f172a;
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .table-scroll {
+      overflow-x: auto;
+      max-height: 72vh;
+      overflow-y: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr.row-red {
+      background: var(--red-bg);
+      color: var(--red-text);
+    }
+    tbody tr.row-red:hover { background: #fee2e2; }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.84rem;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pagination button {
+      padding: 5px 12px;
+      border: 1px solid #cbd5e1;
+      background: white;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .empty {
+      padding: 36px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>📦 Échantiothèque</span>
+    </div>
+    <div class="file-tabs">
+      <button id="btnMP" class="tab-btn" onclick="selectFile('MP')">MP (Matières Premières)</button>
+      <button id="btnPF" class="tab-btn" onclick="selectFile('PF')">PF (Produits Finis)</button>
+      <a class="tab-btn qr-link" href="qr-print.html" target="_blank">📱 QR Codes</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="shelf-nav" id="shelfNav"></div>
+
+    <div class="hero-card">
+      <div class="hero-top">
+        <div class="hero-title">
+          <span id="fileBadge" class="badge"></span>
+          <h1 id="shelfTitle">—</h1>
+        </div>
+        <div class="stats" id="shelfStats"></div>
+      </div>
+
+      <div class="controls">
+        <input id="searchInput" class="search-input" type="search" placeholder="Rechercher (produit, désignation, n° lot, contrôle, opérateur...)" oninput="onSearch()" />
+        <select id="redFilter" class="chip-btn" onchange="onSearch()" style="display:none; padding: 9px 12px;">
+          <option value="ALL">Toutes les lignes</option>
+          <option value="OK">En stock (normales)</option>
+          <option value="RED">En rouge / Sortis</option>
+        </select>
+      </div>
+
+      <div class="etag-bar" id="etagBar"></div>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const DATA = window.ECHANTI_DATA;
+    const PAGE_SIZE = 150;
+    let state = {
+      file: 'MP',
+      shelf: 'R40',
+      etag: 'ALL',
+      red: 'ALL',
+      q: '',
+      page: 1
+    };
+
+    function readUrlState() {
+      const params = new URLSearchParams(window.location.search);
+      let f = params.get('file');
+      let s = params.get('shelf');
+      if (!f && window.location.hash) {
+        const parts = window.location.hash.replace(/^#/, '').split('/');
+        if (parts.length >= 2) {
+          f = decodeURIComponent(parts[0]);
+          s = decodeURIComponent(parts[1]);
+        }
+      }
+      if (f && DATA.files[f.toUpperCase()]) {
+        state.file = f.toUpperCase();
+      }
+      const sheets = DATA.files[state.file].sheets;
+      if (s && sheets.some(sh => sh.name === s)) {
+        state.shelf = s;
+      } else {
+        const firstShelf = sheets.find(sh => sh.type === 'shelf') || sheets[0];
+        state.shelf = firstShelf.name;
+      }
+    }
+
+    function pushUrlState() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('file', state.file);
+      url.searchParams.set('shelf', state.shelf);
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    function selectFile(f) {
+      state.file = f;
+      const sheets = DATA.files[f].sheets;
+      const firstShelf = sheets.find(sh => sh.type === 'shelf') || sheets[0];
+      state.shelf = firstShelf.name;
+      state.etag = 'ALL';
+      state.red = 'ALL';
+      state.q = '';
+      state.page = 1;
+      document.getElementById('searchInput').value = '';
+      document.getElementById('redFilter').value = 'ALL';
+      pushUrlState();
+      render();
+    }
+
+    function selectShelf(s) {
+      state.shelf = s;
+      state.etag = 'ALL';
+      state.red = 'ALL';
+      state.page = 1;
+      document.getElementById('redFilter').value = 'ALL';
+      pushUrlState();
+      render();
+    }
+
+    function selectEtag(e) {
+      state.etag = e;
+      state.page = 1;
+      renderTable();
+      renderEtags();
+    }
+
+    function onSearch() {
+      state.q = document.getElementById('searchInput').value.trim().toLowerCase();
+      state.red = document.getElementById('redFilter').value;
+      state.page = 1;
+      renderTable();
+    }
+
+    function getCurrentSheet() {
+      return DATA.files[state.file].sheets.find(sh => sh.name === state.shelf);
+    }
+
+    function render() {
+      // Header tabs
+      document.getElementById('btnMP').className = 'tab-btn' + (state.file === 'MP' ? ' active-mp' : '');
+      document.getElementById('btnPF').className = 'tab-btn' + (state.file === 'PF' ? ' active-pf' : '');
+
+      // Shelf pills
+      const nav = document.getElementById('shelfNav');
+      const sheets = DATA.files[state.file].sheets;
+      nav.innerHTML = sheets.map(sh => {
+        const active = sh.name === state.shelf ? (state.file === 'MP' ? ' active-mp' : ' active-pf') : '';
+        return `<button class="shelf-pill${active}" onclick="selectShelf(${JSON.stringify(sh.name).replace(/"/g, '&quot;')})">${sh.name}</button>`;
+      }).join('');
+
+      const sh = getCurrentSheet();
+      const badge = document.getElementById('fileBadge');
+      badge.textContent = state.file;
+      badge.className = 'badge ' + (state.file === 'MP' ? 'badge-mp' : 'badge-pf');
+      document.getElementById('shelfTitle').textContent = sh.name;
+      document.title = `${state.file} — ${sh.name} | Échantiothèque`;
+
+      const stats = document.getElementById('shelfStats');
+      let statsHtml = `<span class="stat-chip">${sh.rows.length} lignes</span>`;
+      if (sh.etageres.length) {
+        statsHtml += `<span class="stat-chip">${sh.etageres.length} étagères</span>`;
+      }
+      if (sh.redCount > 0) {
+        statsHtml += `<span class="stat-chip red">${sh.redCount} en rouge</span>`;
+      }
+      stats.innerHTML = statsHtml;
+
+      const redSel = document.getElementById('redFilter');
+      redSel.style.display = sh.redCount > 0 ? '' : 'none';
+
+      renderEtags();
+      renderTable();
+
+      // Scroll active pill into view
+      const activePill = nav.querySelector('.active-mp, .active-pf');
+      if (activePill) activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+
+    function renderEtags() {
+      const sh = getCurrentSheet();
+      const bar = document.getElementById('etagBar');
+      if (!sh.etageres.length) {
+        bar.innerHTML = '';
+        return;
+      }
+      let html = `<button class="chip-btn${state.etag === 'ALL' ? ' active' : ''}" onclick="selectEtag('ALL')">Toutes (${sh.etageres.length})</button>`;
+      for (const e of sh.etageres) {
+        html += `<button class="chip-btn${state.etag === e ? ' active' : ''}" onclick="selectEtag(${JSON.stringify(e).replace(/"/g, '&quot;')})">${e}</button>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    function esc(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderTable() {
+      const sh = getCurrentSheet();
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      const pag = document.getElementById('pagination');
+
+      thead.innerHTML = '<tr>' + sh.headers.map(h => `<th>${esc(h)}</th>`).join('') + '</tr>';
+
+      const filtered = sh.rows.filter(([vals, isRed]) => {
+        if (state.etag !== 'ALL' && vals[0] !== state.etag) return false;
+        if (state.red === 'RED' && !isRed) return false;
+        if (state.red === 'OK' && isRed) return false;
+        if (state.q) {
+          const hay = vals.join(' ').toLowerCase();
+          if (!hay.includes(state.q)) return false;
+        }
+        return true;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * PAGE_SIZE;
+      const slice = filtered.slice(start, start + PAGE_SIZE);
+
+      if (!slice.length) {
+        tbody.innerHTML = `<tr><td colspan="${sh.headers.length}" class="empty">Aucun résultat trouvé.</td></tr>`;
+      } else {
+        tbody.innerHTML = slice.map(([vals, isRed]) => {
+          const cls = isRed ? ' class="row-red"' : '';
+          return `<tr${cls}>` + vals.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>';
+        }).join('');
+      }
+
+      pag.innerHTML = `
+        <span>Affichage ${filtered.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, filtered.length)} sur <strong>${filtered.length}</strong> résultats</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button ${state.page <= 1 ? 'disabled' : ''} onclick="goPage(${state.page - 1})">Précédent</button>
+          <span>Page ${state.page} / ${totalPages}</span>
+          <button ${state.page >= totalPages ? 'disabled' : ''} onclick="goPage(${state.page + 1})">Suivant</button>
+        </div>
+      `;
+    }
+
+    function goPage(p) {
+      state.page = p;
+      renderTable();
+      document.querySelector('.table-scroll').scrollTop = 0;
+    }
+
+    window.addEventListener('popstate', () => { readUrlState(); render(); });
+    window.addEventListener('hashchange', () => { readUrlState(); render(); });
+
+    readUrlState();
+    render();
+  </script>
+</body>
+</html>
